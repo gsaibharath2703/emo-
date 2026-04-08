@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Emotion Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- face-api.js already brings the TensorFlow runtime it expects -->
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <h1>Emotion Detector</h1>
+      <p class="intro">
+        The app asks for camera permission on load. Tap one button to capture
+        the current frame, detect one emotion, show the matching emoji, and
+        play the matching sound.
+      </p>
+    </section>
+
+    <section class="preview-layout">
+      <article class="card preview-card camera-card">
+        <div class="camera-card-header">
+          <h2>1. Live Camera</h2>
+          <p id="statusText" class="status">Loading models...</p>
+        </div>
+        <p class="camera-help">Allow camera access, keep your face centered, then tap the single button.</p>
+        <div class="image-frame">
+          <video id="cameraPreview" autoplay playsinline muted></video>
+          <p id="cameraPlaceholder" class="placeholder-text">Waiting for camera permission...</p>
+        </div>
+        <div class="camera-controls">
+          <button id="detectButton" type="button">Capture and Detect Emotion</button>
+        </div>
+        <canvas id="captureCanvas" hidden></canvas>
+      </article>
+
+      <article class="card preview-card">
+        <h2>Detected Emotion Result</h2>
+        <p id="detectedEmotion" class="result-text">No emotion detected yet.</p>
+        <div id="loadingIndicator" class="loading-indicator is-hidden" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Detecting emotion...</span>
+        </div>
+        <div class="image-frame result-frame">
+          <div id="fallbackEmotionCard" class="fallback-card">
+            <p class="fallback-emoji">🙂</p>
+            <p id="fallbackEmotionText">Waiting for detection</p>
+          </div>
+        </div>
+        <audio id="emotionAudio"></audio>
+      </article>
+    </section>
+
+    <details class="emotion-dock">
+      <summary class="emotion-dock-button" aria-label="Fixed emotion settings">✦</summary>
+      <div class="emotion-dock-panel">
+        <p class="dock-title">Fixed emotion</p>
+        <label class="toggle-row compact-toggle" for="fixedEmotionToggle">
+          <span>Lock</span>
+          <span class="toggle-switch">
+            <input id="fixedEmotionToggle" type="checkbox">
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
+        <select id="fixedEmotionSelect" aria-label="Fixed emotion">
+          <option value="donotuse">Do not select this</option>
+          <option value="happy">Happiness</option>
+          <option value="sad">Sadness</option>
+          <option value="fear">Fear</option>
+          <option value="disgust">Disgust</option>
+          <option value="anger">Anger</option>
+          <option value="surprise">Surprise</option>
+        </select>
+      </div>
+    </details>
+  </main>
+</body>
+</html>
