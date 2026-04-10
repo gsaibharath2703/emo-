@@ -1,9 +1,20 @@
 const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
+const DEFAULT_LANGUAGE = "hi";
+const STORAGE_KEYS = {
+  language: "emo.language",
+  youtubeApiKey: "emo.youtubeApiKey"
+};
+const recommendationHelpers = window.EmoMusic ?? {};
+const supportedLanguages = recommendationHelpers.supportedLanguages ?? [
+  { value: DEFAULT_LANGUAGE, label: "Hindi" }
+];
 
 const detectButton = document.getElementById("detectButton");
 const statusText = document.getElementById("statusText");
 const fixedEmotionToggle = document.getElementById("fixedEmotionToggle");
 const fixedEmotionSelect = document.getElementById("fixedEmotionSelect");
+const languageSelect = document.getElementById("languageSelect");
+const youtubeApiKeyInput = document.getElementById("youtubeApiKeyInput");
 
 const cameraPreview = document.getElementById("cameraPreview");
 const captureCanvas = document.getElementById("captureCanvas");
@@ -13,6 +24,11 @@ const loadingIndicator = document.getElementById("loadingIndicator");
 const fallbackEmotionCard = document.getElementById("fallbackEmotionCard");
 const fallbackEmotionText = document.getElementById("fallbackEmotionText");
 const emotionAudio = document.getElementById("emotionAudio");
+const recommendationStatus = document.getElementById("recommendationStatus");
+const recommendationTitle = document.getElementById("recommendationTitle");
+const recommendationPlayer = document.getElementById("recommendationPlayer");
+const playerPlaceholder = document.getElementById("playerPlaceholder");
+const openYouTubeLink = document.getElementById("openYouTubeLink");
 
 const fallbackEmotionView = {
   donotuse: { emoji: "💋", label: "Ehh boy" },
@@ -37,10 +53,13 @@ const emotionSoundFiles = {
 let modelsReady = false;
 let cameraStream = null;
 let isDetecting = false;
+const recommendationCache = new Map();
 
 initializeApp();
 
 async function initializeApp() {
+  populateLanguageOptions();
+  restoreMusicPreferences();
   wireEvents();
   updateFixedEmotionState();
   updateControls();
@@ -52,6 +71,8 @@ function wireEvents() {
   detectButton.addEventListener("click", captureAndDetectEmotion);
   fixedEmotionToggle.addEventListener("change", updateFixedEmotionState);
   fixedEmotionSelect.addEventListener("change", updateFixedEmotionState);
+  languageSelect.addEventListener("change", handleLanguageChange);
+  youtubeApiKeyInput.addEventListener("input", handleApiKeyInput);
 
   window.addEventListener("beforeunload", stopCamera);
 }
@@ -173,10 +194,8 @@ async function captureAndDetectEmotion() {
     // Phase 2: show the emotion name and a related image.
     showDetectedEmotion(detectedEmotion);
 
-    // Phase 3: play one shared music track for all emotions.
-    playSharedTrack(detectedEmotion);
-
-    statusText.textContent = "Emotion detected successfully.";
+    // Phase 3: search and play a matching song recommendation.
+    await playSharedTrack(detectedEmotion);
   } catch (error) {
     console.error("Detection failed:", error);
     statusText.textContent = "Something went wrong while detecting emotion.";
@@ -279,7 +298,132 @@ function showDetectedEmotion(emotion) {
   fallbackEmotionCard.style.display = "grid";
 }
 
-function playSharedTrack(emotion) {
+function populateLanguageOptions() {
+  languageSelect.innerHTML = "";
+
+  for (const language of supportedLanguages) {
+    const option = document.createElement("option");
+    option.value = language.value;
+    option.textContent = language.label;
+    languageSelect.append(option);
+  }
+}
+
+function restoreMusicPreferences() {
+  const storedLanguage = readStorage(STORAGE_KEYS.language);
+  const storedApiKey = readStorage(STORAGE_KEYS.youtubeApiKey);
+
+  languageSelect.value = supportedLanguages.some((language) => language.value === storedLanguage)
+    ? storedLanguage
+    : DEFAULT_LANGUAGE;
+  youtubeApiKeyInput.value = storedApiKey ?? "";
+}
+
+function handleLanguageChange() {
+  writeStorage(STORAGE_KEYS.language, languageSelect.value);
+  recommendationStatus.textContent = `Recommendations will use ${getLanguageLabel(languageSelect.value)} songs.`;
+}
+
+function handleApiKeyInput() {
+  writeStorage(STORAGE_KEYS.youtubeApiKey, youtubeApiKeyInput.value.trim());
+
+  recommendationStatus.textContent = youtubeApiKeyInput.value.trim()
+    ? "API key saved in this browser. Detect an emotion to fetch a song."
+    : "Add a YouTube API key, then detect an emotion.";
+}
+
+async function playSharedTrack(emotion) {
+  const apiKey = youtubeApiKeyInput.value.trim();
+  const selectedLanguage = languageSelect.value || DEFAULT_LANGUAGE;
+  const languageLabel = getLanguageLabel(selectedLanguage);
+
+  if (!apiKey) {
+    recommendationStatus.textContent = `Add a YouTube API key to fetch ${languageLabel} songs. Playing the local fallback sound instead.`;
+    recommendationTitle.textContent = "No song selected yet.";
+    resetRecommendationPlayer();
+    playFallbackEmotionSound(emotion);
+    statusText.textContent = "Emotion detected. Add a YouTube API key to unlock song recommendations.";
+    return;
+  }
+
+  recommendationStatus.textContent = `Searching YouTube for ${languageLabel} songs that match this mood...`;
+  recommendationTitle.textContent = "Finding a song recommendation...";
+  statusText.textContent = "Emotion detected. Fetching a matching song recommendation...";
+
+  try {
+    const cacheKey = `${emotion}:${selectedLanguage}`;
+    const cachedVideo = recommendationCache.get(cacheKey);
+    const video = cachedVideo ?? (await fetchRecommendationVideo(emotion, selectedLanguage, apiKey));
+
+    if (!cachedVideo && video) {
+      recommendationCache.set(cacheKey, video);
+    }
+
+    if (!video) {
+      recommendationStatus.textContent = `No embeddable ${languageLabel} song was found for this mood. Playing the local fallback sound instead.`;
+      recommendationTitle.textContent = "No song selected yet.";
+      resetRecommendationPlayer();
+      playFallbackEmotionSound(emotion);
+      return;
+    }
+
+    showRecommendation(video, languageLabel, emotion);
+    statusText.textContent = "Emotion detected and song recommendation loaded.";
+  } catch (error) {
+    console.error("Recommendation lookup failed:", error);
+    recommendationStatus.textContent = "YouTube recommendation lookup failed. Check the API key, quota, or browser network access.";
+    recommendationTitle.textContent = "No song selected yet.";
+    resetRecommendationPlayer();
+    playFallbackEmotionSound(emotion);
+    statusText.textContent = "Emotion detected, but the song lookup failed.";
+  }
+}
+
+async function fetchRecommendationVideo(emotion, language, apiKey) {
+  if (typeof recommendationHelpers.buildSearchUrl !== "function" || typeof recommendationHelpers.pickPlayableVideo !== "function") {
+    throw new Error("Recommendation helpers are not available.");
+  }
+
+  const url = recommendationHelpers.buildSearchUrl({
+    apiKey,
+    emotion,
+    language
+  });
+
+  const response = await fetch(url);
+  const data = await response.json();
+
+  if (!response.ok) {
+    const message = data?.error?.message ?? "YouTube search request failed.";
+    throw new Error(message);
+  }
+
+  return recommendationHelpers.pickPlayableVideo(data.items);
+}
+
+function showRecommendation(video, languageLabel, emotion) {
+  const fallbackView = fallbackEmotionView[emotion];
+  const youtubeUrl = `https://www.youtube.com/watch?v=${video.id}`;
+  const embedUrl = `https://www.youtube.com/embed/${video.id}?autoplay=1&rel=0`;
+
+  recommendationTitle.textContent = video.title;
+  recommendationStatus.textContent = `${fallbackView.label} mood matched with a ${languageLabel} recommendation.`;
+  recommendationPlayer.src = embedUrl;
+  recommendationPlayer.classList.remove("is-hidden");
+  playerPlaceholder.classList.add("is-hidden");
+  openYouTubeLink.href = youtubeUrl;
+  openYouTubeLink.classList.remove("is-hidden");
+}
+
+function resetRecommendationPlayer() {
+  recommendationPlayer.src = "";
+  recommendationPlayer.classList.add("is-hidden");
+  playerPlaceholder.classList.remove("is-hidden");
+  openYouTubeLink.href = "#";
+  openYouTubeLink.classList.add("is-hidden");
+}
+
+function playFallbackEmotionSound(emotion) {
   const soundFile = emotionSoundFiles[emotion];
 
   if (!soundFile) {
@@ -292,4 +436,26 @@ function playSharedTrack(emotion) {
     console.error("Audio playback was blocked:", error);
     statusText.textContent = "Emotion detected, but the browser blocked auto-play for audio.";
   });
+}
+
+function getLanguageLabel(languageCode) {
+  const match = supportedLanguages.find((language) => language.value === languageCode);
+  return match ? match.label : supportedLanguages[0].label;
+}
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (error) {
+    console.warn("Storage read failed:", error);
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    console.warn("Storage write failed:", error);
+  }
 }

@@ -11,6 +11,7 @@
 
   <!-- face-api.js already brings the TensorFlow runtime it expects -->
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script defer src="recommendation-helpers.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
@@ -20,7 +21,26 @@
       <p class="intro">
         The app asks for camera permission on load. Tap one button to capture
         the current frame, detect one emotion, show the matching emoji, and
-        play the matching sound.
+        search for a matching song recommendation in Hindi or another Indian language.
+      </p>
+      <div class="settings-grid">
+        <label class="field">
+          <span class="label">Song language</span>
+          <select id="languageSelect" aria-label="Song language"></select>
+        </label>
+        <label class="field">
+          <span class="label">YouTube API key</span>
+          <input
+            id="youtubeApiKeyInput"
+            type="password"
+            placeholder="Paste your free YouTube Data API key"
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </label>
+      </div>
+      <p class="small-text">
+        The key stays in your browser only. Use a referrer-restricted key in Google Cloud.
       </p>
     </section>
 
@@ -54,6 +74,28 @@
             <p id="fallbackEmotionText">Waiting for detection</p>
           </div>
         </div>
+        <section class="recommendation-panel" aria-live="polite">
+          <p class="small-label">Song recommendation</p>
+          <p id="recommendationStatus" class="status">Add a YouTube API key, then detect an emotion.</p>
+          <p id="recommendationTitle" class="recommendation-title">No song selected yet.</p>
+          <div id="playerPlaceholder" class="player-placeholder">A recommended song will appear here.</div>
+          <iframe
+            id="recommendationPlayer"
+            class="recommendation-player is-hidden"
+            title="Recommended song player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+          <a
+            id="openYouTubeLink"
+            class="youtube-link is-hidden"
+            href="#"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            Open on YouTube
+          </a>
+        </section>
         <audio id="emotionAudio"></audio>
       </article>
     </section>

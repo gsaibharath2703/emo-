@@ -44,12 +44,25 @@ h1 {
   color: #4c4c4c;
 }
 
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
 .label {
   display: block;
   margin-bottom: 8px;
   font-weight: 700;
 }
 
+input,
 select {
   width: 100%;
   padding: 10px 12px;
@@ -57,6 +70,10 @@ select {
   border-radius: 12px;
   background: #fff9f4;
   font: inherit;
+}
+
+input {
+  color: #1b1b1b;
 }
 
 select.danger-choice {
@@ -265,6 +282,50 @@ button:disabled {
   margin-bottom: 8px;
 }
 
+.recommendation-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.recommendation-title {
+  margin-bottom: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #2f241b;
+}
+
+.player-placeholder,
+.recommendation-player {
+  width: 100%;
+  min-height: 220px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fffaf5, #eef8ff);
+}
+
+.player-placeholder {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border: 1px solid rgba(27, 27, 27, 0.08);
+  text-align: center;
+  color: #696969;
+}
+
+.recommendation-player {
+  border: 0;
+}
+
+.youtube-link {
+  width: fit-content;
+  color: #8c3b00;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.youtube-link:hover {
+  text-decoration: underline;
+}
+
 .emotion-dock {
   position: fixed;
   right: 24px;
@@ -330,6 +391,10 @@ button:disabled {
   }
 
   .preview-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-grid {
     grid-template-columns: 1fr;
   }
 
